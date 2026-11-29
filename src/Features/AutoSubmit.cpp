@@ -48,7 +48,9 @@ ON_EVENT(SESSION_START) {
 }
 
 ON_INIT {
-	NetMessage::RegisterHandler(COOP_NAME_MESSAGE_TYPE, +[](const void *data, size_t size) { AutoSubmit::g_partner_name = std::string((char *)data, size); });
+	NetMessage::RegisterHandler(COOP_NAME_MESSAGE_TYPE, +[](const void *data, size_t size) {
+		AutoSubmit::g_partner_name = std::string((char *)data, size);
+	});
 }
 
 ON_EVENT(SESSION_START) {
@@ -154,10 +156,10 @@ static void testLpApiKey() {
 }
 
 static void testApiKey() {
-	auto host = g_api_base.substr(g_api_base.find("://") + 3);
+	auto host = g_api_base.substr(8);
 	host = host.substr(0, host.find('/'));
 	if (!ensureCurlReady(&g_curl)) {
-		THREAD_PRINT("%s: couldn't test API key; couldn't ready CURL.\n", host.c_str());
+		THREAD_PRINT("%s: Failed to test API key!\n", host.c_str());
 		return;
 	}
 
@@ -175,7 +177,7 @@ static void testApiKey() {
 	curl_mime_free(form);
 
 	if (!response) {
-		THREAD_PRINT("%s: couldn't validate API key; request failed or key was rejected.\n", host.c_str());
+		THREAD_PRINT("%s: API key invalid!\n", host.c_str());
 		return;
 	}
 
@@ -194,7 +196,7 @@ static void testApiKey() {
 
 	response = request(g_curl, g_api_base + "/download-maps");
 	if (!response) {
-		THREAD_PRINT("%s: failed to download maps!\n", host.c_str());
+		THREAD_PRINT("%s: Failed to download maps!\n", host.c_str());
 		return;
 	}
 
@@ -202,7 +204,7 @@ static void testApiKey() {
 	auto json = json11::Json::parse(*response, err);
 
 	if (err != "") {
-		THREAD_PRINT("%s: failed to parse maps JSON: %s\n", host.c_str(), err.c_str());
+		THREAD_PRINT("%s: Failed to parse maps JSON: %s\n", host.c_str(), err.c_str());
 		return;
 	}
 
@@ -347,9 +349,11 @@ static bool renameDemo(std::string &path, const std::string &target, const std::
 	return true;
 }
 
-enum class PbOutcome { Unknown,
-                       NotPb,
-                       Pb };
+enum class PbOutcome {
+	Unknown,
+	NotPb,
+	Pb
+};
 
 static PbOutcome checkTimePb(int score, const std::string &map_id) {
 	if (!g_key_valid) {
@@ -357,19 +361,15 @@ static PbOutcome checkTimePb(int score, const std::string &map_id) {
 	}
 
 	auto cur_pb = getCurrentPbScore(map_id);
-	if (cur_pb) {
-		if (*cur_pb > -1 && score >= *cur_pb) {
-			THREAD_PRINT("Not PB; not submitting.\n");
+	if (cur_pb && *cur_pb > -1) {
+		if (score >= *cur_pb) {
 			return PbOutcome::NotPb;
+		} else {
+			return PbOutcome::Pb;
 		}
 	}
 
-	if (!cur_pb) {
-		toastHud.AddToast(AUTOSUBMIT_TOAST_TAG, "An error occurred submitting this time - couldn't fetch PB");
-		return PbOutcome::Unknown;
-	}
-
-	return PbOutcome::Pb;
+	return PbOutcome::Unknown;
 }
 
 static void submitTime(int score, const std::string &demopath, bool coop, const std::string &map_id) {
@@ -411,7 +411,7 @@ static void submitTime(int score, const std::string &demopath, bool coop, const 
 
 	curl_easy_setopt(g_curl, CURLOPT_MIMEPOST, form);
 
-	auto resp = request(g_curl, g_api_base + "/auto-submit");
+	auto resp = request(g_curl, g_api_base +  "/auto-submit");
 
 	curl_mime_free(form);
 
@@ -543,8 +543,7 @@ static void convertOldApiKeys() {
 
 void AutoSubmit::LoadApiKey(bool output_nonexist) {
 	convertOldApiKeys();
-	if (g_worker.joinable())
-		g_worker.join();
+	if (g_worker.joinable()) g_worker.join();
 	g_lphub_key.clear();
 	g_key_valid = false;
 
@@ -686,7 +685,7 @@ void retrieveMtriggers(int rank, std::string map_name) {
 							auto ticks = split["ticks"].int_value();
 							auto segmentTime = ticks * engine->GetIPT();
 							time += ticks * engine->GetIPT();
-							auto timeS = SpeedrunTimer::Format(time);
+							auto timeS        = SpeedrunTimer::Format(time);
 							auto segmentTimeS = SpeedrunTimer::Format(segmentTime);
 							THREAD_PRINT("[%s] - %s (%s) (%i)\n", split["name"].string_value().c_str(), timeS.c_str(), segmentTimeS.c_str(), ticks);
 						}
@@ -778,29 +777,41 @@ void AutoSubmit::FinishRun(float final_time, const char *demopath, std::optional
 		auto time_outcome = map_id
 			? checkTimePb(score, *map_id)
 			: PbOutcome::Unknown;
+		auto lp_outcome = lp_enabled ? lp_check.get() : PbOutcome::Unknown;
+
 		// Preserve time naming for a PB or an unknown result (rename just in case).
 		if (rename_if_pb && time_outcome != PbOutcome::NotPb) {
 			renameDemo(path, *rename_if_pb, replay_append_if_pb);
-		}
-		auto lp_outcome = lp_enabled ? lp_check.get() : PbOutcome::Unknown;
-		// LP naming requires a confirmed time non-PB.
-		if (time_outcome == PbOutcome::NotPb && lp_outcome == PbOutcome::Pb && rename_if_pb && replay_append_if_pb) {
+		} else if (rename_if_pb && replay_append_if_pb && lp_outcome == PbOutcome::NotPb) {
 			std::string suffix = "_" + std::to_string(*portals) + "p" + *replay_append_if_pb;
 			std::string target = rename_if_pb->substr(0, rename_if_pb->size() - 4 - replay_append_if_pb->size()) + suffix + ".dem";
 			renameDemo(path, target, suffix);
 		}
+
 		bool coop = Utils::StartsWith(map_name.c_str(), "mp_");
-		if (time_outcome == PbOutcome::Pb) {
-			submitTime(score, path, coop, *map_id);
+		switch (time_outcome) {
+			case PbOutcome::Unknown:
+				toastHud.AddToast(AUTOSUBMIT_TOAST_TAG, "An error occurred submitting this time - couldn't fetch PB");
+				break;
+			case PbOutcome::NotPb:
+				THREAD_PRINT("Not PB; not submitting.\n");
+				Scheduler::OnMainThread([=]() {
+					Event::Trigger<Event::MAYBE_AUTOSUBMIT>({score, coop, false});
+				});
+				break;
+			case PbOutcome::Pb:
+				submitTime(score, path, coop, *map_id);
+				break;
 		}
-		if (lp_outcome == PbOutcome::Pb) {
-			submitLP(path, lp_key);
-		}
-		// Event hooks may join this worker, so queue this after all other scheduler calls.
-		if (time_outcome == PbOutcome::NotPb) {
-			Scheduler::OnMainThread([=]() {
-				Event::Trigger<Event::MAYBE_AUTOSUBMIT>({score, coop, false});
-			});
+		switch (lp_outcome) {
+			case PbOutcome::Unknown:
+				break;
+			case PbOutcome::NotPb:
+				THREAD_PRINT("LPHUB: not PB; not submitting.\n");
+				break;
+			case PbOutcome::Pb:
+				submitLP(path, lp_key);
+				break;
 		}
 	});
 }
