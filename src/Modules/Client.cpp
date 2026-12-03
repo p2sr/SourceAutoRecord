@@ -6,6 +6,7 @@
 #include "Event.hpp"
 #include "Features/AutoSubmit.hpp"
 #include "Features/Camera.hpp"
+#include "Features/CoopSpawnFix.hpp"
 #include "Features/Demo/DemoGhostPlayer.hpp"
 #include "Features/Demo/NetworkGhostPlayer.hpp"
 #include "Features/FovChanger.hpp"
@@ -130,6 +131,7 @@ REDECL(Client::ApplyMouse_Mid);
 REDECL(Client::ApplyMouse_Mid_Continue);
 #endif
 REDECL(Client::DrawPortal);
+REDECL(Client::PreEntityPacketReceived);
 REDECL(Client::GetChapterProgress);
 
 
@@ -397,6 +399,12 @@ DETOUR_COMMAND(Client::openleaderboard) {
 			}
 		});
 	}
+}
+
+// CPrediction::PreEntityPacketReceived
+DETOUR_T(void, Client::PreEntityPacketReceived, int commands_acknowledged, int current_world_update_packet, int server_ticks_elapsed) {
+	CoopSpawnFix::PrePacketEntities(commands_acknowledged);
+	return Client::PreEntityPacketReceived(thisptr, commands_acknowledged, current_world_update_packet, server_ticks_elapsed);
 }
 
 Memory::Patch *g_drawPortalPatch;
@@ -1025,6 +1033,11 @@ bool Client::Init() {
 	this->g_ClientDLL = Interface::Create(this->Name(), "VClient016");
 	this->s_EntityList = Interface::Create(this->Name(), "VClientEntityList003", false);
 	this->g_GameMovement = Interface::Create(this->Name(), "GameMovement001");
+	this->g_Prediction = Interface::Create(this->Name(), "VClientPrediction001");
+
+	if (this->g_Prediction) {
+		this->g_Prediction->Hook(Client::PreEntityPacketReceived_Hook, Client::PreEntityPacketReceived, Offsets::PreEntityPacketReceived);
+	}
 
 	if (this->g_GameMovement) {
 		this->g_GameMovement->Hook(Client::ProcessMovement_Hook, Client::ProcessMovement, Offsets::ProcessMovement);
@@ -1337,6 +1350,7 @@ void Client::Shutdown() {
 	Interface::Delete(this->g_HudMultiplayerBasicInfo);
 	Interface::Delete(this->g_HudSaveStatus);
 	Interface::Delete(this->g_GameMovement);
+	Interface::Delete(this->g_Prediction);
 	Command::Unhook("playvideo_end_level_transition", Client::playvideo_end_level_transition_callback);
 	Command::Unhook("+leaderboard", Client::openleaderboard_callback);
 	Command::Unhook("unpause", Client::closeleaderboard_callback);

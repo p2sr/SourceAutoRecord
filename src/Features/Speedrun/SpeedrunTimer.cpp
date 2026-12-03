@@ -114,6 +114,10 @@ static struct
 	int saved;
 	int base;
 
+	// When the coop pause began
+	int coopPauseSaved;
+	int coopPauseTick;
+
 	int recovery;
 
 	std::vector<Segment> currentSplit;
@@ -455,11 +459,19 @@ void SpeedrunTimer::Update() {
 
 	if (engine->IsCoop() && !engine->IsOrange() && SpeedrunTimer::IsRunning() && !g_timePauses) {
 		if (pauseTimer->IsActive() && !g_speedrun.inCoopPause) {
+			g_speedrun.coopPauseSaved = g_speedrun.saved;
+			g_speedrun.coopPauseTick = getCurrentTick();
 			// I don't understand how any of this works but I think we're off-by-one here
 			g_speedrun.saved = SpeedrunTimer::GetSplitTicks() + 1;
 			g_speedrun.inCoopPause = true;
 		} else if (!pauseTimer->IsActive() && g_speedrun.inCoopPause) {
-			g_speedrun.base = getCurrentTick();
+			int tick = getCurrentTick();
+			if (tick < g_speedrun.coopPauseTick) {
+				// The CM timer restarted during the pause: carry on as if there was none
+				g_speedrun.saved = g_speedrun.coopPauseSaved;
+			} else {
+				g_speedrun.base = tick;
+			}
 			g_speedrun.inCoopPause = false;
 		}
 	} else {

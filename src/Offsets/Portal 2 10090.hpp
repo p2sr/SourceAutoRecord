@@ -150,10 +150,17 @@ OFFSET_DEFAULT(ProcessTick, 1, 12)
 OFFSET_DEFAULT(IServerMessageHandler, 8, -1)
 OFFSET_DEFAULT(Disconnect, 16, 37)
 OFFSET_DEFAULT(viewangles, 19040, 19012)
+OFFSET_DEFAULT(m_nServerTick, 196, 184)        // PacketEnd (INetChannelHandler 5/6): copied into last_server_tick
+OFFSET_DEFAULT(last_command_ack, 18948, 18920) // PacketEnd: commands_acknowledged = command_ack - last_command_ack
+OFFSET_DEFAULT(command_ack, 18956, 18928)      // PacketStart (INetChannelHandler 4/5): second argument
+
+// CPrediction
+OFFSET_DEFAULT(PreEntityPacketReceived, 4, 5)
 
 // CBaseEntity
 OFFSET_DEFAULT(IsPlayer, 85, 86)
 OFFSET_DEFAULT(AcceptInput, 40, 41)
+OFFSET_DEFAULT(CBaseEntity_Think, 51, 52)
 OFFSET_DEFAULT(S_GetDataDescMap, 11, 12)
 OFFSET_DEFAULT(C_GetDataDescMap, 15, 17)
 OFFSET_DEFAULT(GetServerClass, 9, 10)
@@ -171,6 +178,8 @@ OFFSET_DEFAULT(C_m_surfaceFriction, 5548, 5520)
 OFFSET_DEFAULT(GetPaintPower, 2, 513)
 OFFSET_DEFAULT(UseSpeedPower, 509, 519)
 OFFSET_DEFAULT(PlayerRunCommand, 453, 454)
+OFFSET_DEFAULT(PhysicsSimulate, 108, 109)
+OFFSET_DEFAULT(m_CommandContext, 3136, 3160)  // CBasePlayer::PhysicsSimulate: CUtlVector<CCommandContext>
 
 // CProp_Portal
 OFFSET_DEFAULT(m_fStaticAmount, 13584, 13552)
@@ -250,6 +259,14 @@ OFFSET_DEFAULT(ClientCommand, 39, 39)
 OFFSET_DEFAULT(ClientCommandKeyValues, 135, 135)
 OFFSET_DEFAULT(IsServerPaused, 81, 81)
 OFFSET_DEFAULT(ServerPause, 121, 121)
+OFFSET_DEFAULT(GetPlayerNetInfo, 21, 21)
+
+// CNetChan
+OFFSET_DEFAULT(GetAvgLatency, 10, 10)
+OFFSET_DEFAULT(GetMsgHandler, 50, 51)
+
+// CBaseClient (from its INetChannelHandler)
+OFFSET_DEFAULT(m_nForceWaitForTick, 516, 516)  // UpdateAcknowledgedFramecount ("Client forced immediate full update.")
 
 // CHudChat/CBaseHudChat
 OFFSET_DEFAULT(ChatPrintf, 22, 25)

@@ -82,6 +82,9 @@ public:
 	// CPortal_Player::PlayerRunCommand
 	DECL_DETOUR(PlayerRunCommand, CUserCmd *cmd, void *moveHelper);
 
+	// CBasePlayer::PhysicsSimulate
+	DECL_DETOUR_T(void, PhysicsSimulate);
+
 	// CBasePlayer::ViewPunch
 	DECL_DETOUR_T(void, ViewPunch, const QAngle &offset);
 
