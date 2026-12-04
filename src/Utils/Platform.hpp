@@ -14,7 +14,7 @@
 #	define MODULE_EXTENSION ".dll"
 #	define __rescall __thiscall
 #	define DLL_EXPORT extern "C" __declspec(dllexport)
-#	define SEEK_DIR_CUR std::ios_base::_Seekdir::_Seekcur
+#	define SEEK_DIR_CUR std::ios_base::cur
 #	define STDCALL_NAME(base, param_bytes) "_" base "@" #param_bytes
 
 #	define DECL_DETOUR(name, ...)                                   \
