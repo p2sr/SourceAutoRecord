@@ -5,6 +5,7 @@
 #include "Event.hpp"
 #include "Features/Camera.hpp"
 #include "Features/ChallengeMode.hpp"
+#include "Features/CoopSpawnFix.hpp"
 #include "Features/Demo/NetworkGhostPlayer.hpp"
 #include "Features/EntityList.hpp"
 #include "Features/FovChanger.hpp"
@@ -82,6 +83,7 @@ REDECL(Server::GameFrame);
 REDECL(Server::ApplyGameSettings);
 REDECL(Server::OnRemoveEntity);
 REDECL(Server::PlayerRunCommand);
+REDECL(Server::PhysicsSimulate);
 REDECL(Server::ViewPunch);
 REDECL(Server::IsInPVS);
 REDECL(Server::ProcessMovement);
@@ -259,9 +261,25 @@ DETOUR(Server::PlayerMove) {
 	return Server::PlayerMove(thisptr);
 }
 
+extern Hook g_physicsSimulateHook;
+// CBasePlayer::PhysicsSimulate
+DETOUR_T(void, Server::PhysicsSimulate) {
+	int simTicks = CoopSpawnFix::PreSimulate(thisptr);
+	if (simTicks < 0) return;
+	int savedSimTicks = server->gpGlobals->simTicksThisFrame;
+	if (simTicks > 0) server->gpGlobals->simTicksThisFrame = simTicks;
+	g_physicsSimulateHook.Disable();
+	Server::PhysicsSimulate(thisptr);
+	g_physicsSimulateHook.Enable();
+	server->gpGlobals->simTicksThisFrame = savedSimTicks;
+}
+Hook g_physicsSimulateHook(&Server::PhysicsSimulate_Hook);
+
 extern Hook g_playerRunCommandHook;
 // CPortal_Player::PlayerRunCommand
 DETOUR(Server::PlayerRunCommand, CUserCmd *cmd, void *moveHelper) {
+	if (!CoopSpawnFix::PreCommand(thisptr)) return 0;
+
 	int slot = server->GetSplitScreenPlayerSlot(thisptr);
 
 	if (!engine->IsGamePaused()) {
@@ -302,6 +320,8 @@ DETOUR(Server::PlayerRunCommand, CUserCmd *cmd, void *moveHelper) {
 	g_playerRunCommandHook.Disable();
 	auto ret = Server::PlayerRunCommand(thisptr, cmd, moveHelper);
 	g_playerRunCommandHook.Enable();
+
+	CoopSpawnFix::PostCommand(thisptr, cmd);
 
 	return ret;
 }
@@ -719,6 +739,8 @@ static void InitPlayerRunCommandHook() {
 	if (!player) return;
 	Server::PlayerRunCommand = Memory::VMT<Server::_PlayerRunCommand>(player, Offsets::PlayerRunCommand);
 	g_playerRunCommandHook.SetFunc(Server::PlayerRunCommand);
+	Server::PhysicsSimulate = Memory::VMT<Server::_PhysicsSimulate>(player, Offsets::PhysicsSimulate);
+	g_physicsSimulateHook.SetFunc(Server::PhysicsSimulate);
 	g_IsPlayerRunCommandHookInitialized = true;
 }
 

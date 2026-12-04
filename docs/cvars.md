@@ -153,6 +153,7 @@
 |sar_con_filter_reset|cmd|sar_con_filter_reset - clear the console filter rule list|
 |sar_con_filter_suppress_blank_lines|0|Whether to suppress blank lines in console|
 |sar_coop_reset_progress|cmd|sar_coop_reset_progress - resets all coop progress|
+|sar_coop_spawn_fix|0|When hosting co-op with a partner who also has SAR, makes the partner respawn and land on the same ticks every time. Above 200 ms ping, briefly pauses as they join so their demo is ready first.|
 |sar_cps_add|cmd|sar_cps_add - saves current time of timer|
 |sar_cps_clear|cmd|sar_cps_clear - resets saved times of timer|
 |sar_cps_result|cmd|sar_cps_result - prints result of timer checkpoints|

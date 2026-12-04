@@ -26,6 +26,7 @@ private:
 	Interface *g_HudMultiplayerBasicInfo = nullptr;
 	Interface *g_HudSaveStatus = nullptr;
 	Interface *g_GameMovement = nullptr;
+	Interface *g_Prediction = nullptr;
 
 public:
 	DECL_M(GetAbsOrigin, Vector);
@@ -190,6 +191,9 @@ public:
 
 	// C_Prop_Portal::DrawPortal
 	DECL_DETOUR(DrawPortal, void *pRenderContext);
+
+	// CPrediction::PreEntityPacketReceived
+	DECL_DETOUR_T(void, PreEntityPacketReceived, int commands_acknowledged, int current_world_update_packet, int server_ticks_elapsed);
 
 	bool Init() override;
 	void Shutdown() override;
