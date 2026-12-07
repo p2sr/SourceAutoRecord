@@ -183,10 +183,10 @@ Portal2::Portal2() {
 void Portal2::LoadOffsets() {
 	using namespace Offsets;
 
-	#include "Offsets/Portal 2 10090.hpp"
+	#include "Offsets/Portal 2 10256.hpp"
 }
 const char *Portal2::Version() {
-	return "Portal 2 (10090)";
+	return "Portal 2 (10256)";
 }
 const float Portal2::Tickrate() {
 	return 60;
