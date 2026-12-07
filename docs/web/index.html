@@ -94,15 +94,20 @@
                 and exclude SAR (mark it as safe). This process depends on which antivirus software you use.</p>
 
             <br><br>
-            <p>After you have installed SAR, launch the game and open the developer console. Enter <code>plugin_load sar</code>
-                to load SAR into the game.</p>
+            <p>To have the game load SAR on launch, create a folder called <code>addons</code> inside the <code>portal2</code>
+                folder of your game directory, and in it a file called <code>sar.vdf</code> containing:</p>
+            <pre><code>"Plugin"
+{
+    "file" "sar"
+}</code></pre>
+            <p>SAR will now load automatically every time you start the game.</p>
 
             <br><br>
-            <p>NOTE: You will have to manually load SAR every time you launch your game. It is recommended to download
+            <p>NOTE: Current versions of Portal 2 no longer have the <code>plugin_load</code> command, so the
+                <code>addons</code> folder is the only way to load SAR there. Older builds and other games can still load SAR by
+                entering <code>plugin_load sar</code> in the developer console. It is recommended to download
                 <a href="https://github.com/p2sr/srconfigs/" target="_blank">srconfigs</a>; a set of configuration
-                files that will automate SAR loading, as well as several other things related to speedrunning. If you are
-                unable to, or don't want to download srconfigs, it is recommended to have an <a href="https://wiki.portal2.sr/Autoexec" target="_blank">autoexec</a>
-                that loads SAR upon game launch.</p>
+                files that automate several other things related to speedrunning.</p>
 
             <br><br>
             <p>In order to update SAR, you can simply use the in-game SAR console command <code>sar_update</code>.</p>

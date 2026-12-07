@@ -28,6 +28,61 @@
 SAR sar;
 EXPOSE_SINGLE_INTERFACE_GLOBALVAR(SAR, IServerPluginCallbacks, INTERFACEVERSION_ISERVERPLUGINCALLBACKS, sar);
 
+// The engine loads plugins from the addons folder before VGUI and the client
+// are initialized. SAR then undoes its partial load and runs this command
+// until the game is ready, at which point it loads itself again.
+static ConCommand *g_deferredLoadCommand = nullptr;
+static Engine::_Cbuf_AddText g_deferredCbufAddText = nullptr;
+static CUtlVector<IConsoleDisplayFunc *> *g_deferredDisplayFuncs = nullptr;
+
+static void sar_deferred_load_callback(const CCommand &args) {
+	// The game console registers its display function in EngineVGui()->Init.
+	// The next flush after that is in Host_ReadConfiguration, which happens
+	// after ClientDLL_Init but before config.cfg and autoexec.cfg are executed.
+	if (g_deferredDisplayFuncs->m_Size == 0) {
+		// A tick delay runs this on the next flush instead of this one
+		g_deferredCbufAddText(0, "sar_deferred_load\n", 1);
+		return;
+	}
+
+	if (sar.Load(nullptr, nullptr)) {
+		tier1->UnregisterConCommand(tier1->g_pCVar->ThisPtr(), g_deferredLoadCommand);
+	}
+}
+
+static bool DeferLoad() {
+	if (auto engineClient = Interface::Create(MODULE("engine"), "VEngineClient015", false)) {
+		auto ClientCmd = engineClient->Original(Offsets::ClientCmd);
+		Memory::Read<Engine::_Cbuf_AddText>(ClientCmd + Offsets::Cbuf_AddText, &g_deferredCbufAddText);
+		Interface::Delete(engineClient);
+	}
+
+	if (g_deferredCbufAddText) {
+		if (!g_deferredLoadCommand) {
+			g_deferredLoadCommand = new ConCommand("sar_deferred_load", sar_deferred_load_callback, "", FCVAR_HIDDEN, nullptr);
+			*(void **)g_deferredLoadCommand = tier1->ConCommand_VTable;  // stealing vtable from the game
+		}
+		tier1->RegisterConCommand(tier1->g_pCVar->ThisPtr(), g_deferredLoadCommand);
+		g_deferredDisplayFuncs = tier1->m_DisplayFuncs;
+		g_deferredCbufAddText(0, "sar_deferred_load\n", 0);
+		console->DevMsg("SAR: Waiting for the game to initialize...\n");
+	} else {
+		console->Warning("SAR: Failed to load SourceAutoRecord!\n");
+	}
+
+	tier1->Shutdown();
+	InstanceIdentifier::Free();
+	curl_global_cleanup();
+	SAFE_DELETE(sar.features)
+	SAFE_DELETE(sar.cheats)
+	SAFE_DELETE(sar.modules)
+	SAFE_DELETE(sar.plugin)
+	SAFE_DELETE(sar.game)
+	SAFE_DELETE(tier1)
+	SAFE_DELETE(console)
+	CrashHandler::Cleanup();
+	return g_deferredCbufAddText != nullptr;
+}
 
 bool SAR::Load(CreateInterfaceFn interfaceFactory, CreateInterfaceFn gameServerFactory) {
 	console = new Console();
@@ -63,6 +118,10 @@ bool SAR::Load(CreateInterfaceFn interfaceFactory, CreateInterfaceFn gameServerF
 
 		tier1 = new Tier1();
 		if (tier1->Init()) {
+			if (tier1->m_DisplayFuncs->m_Size == 0) {
+				return DeferLoad();
+			}
+
 			this->features->AddFeature<Cvars>(&cvars);
 			this->features->AddFeature<Session>(&session);
 			this->features->AddFeature<StepCounter>(&stepCounter);
