@@ -263,7 +263,7 @@ OFFSET_DEFAULT(GetTextColorForClient, 33, 41)
 OFFSET_DEFAULT(OnGameOverlayActivated, 148, 156)
 
 // surfacedata_t
-OFFSET_DEFAULT(jumpFactor, 68, 72)
+OFFSET_DEFAULT(jumpFactor, 68, 84) // flGroundFactor set in CGameMovement::AirMove
 
 // IPhysicsObject
 OFFSET_DEFAULT(IsAsleep, 2, 3)
