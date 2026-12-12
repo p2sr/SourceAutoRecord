@@ -2,10 +2,20 @@
 
 #include "SAR.hpp"
 
+uint64_t SteamAPI::GetLocalSteamID() {
+	if (!SteamUser || !GetSteamID) return 0;
+	auto user = SteamUser();
+	return user ? GetSteamID(user) : 0;
+}
+
 bool SteamAPI::Init() {
 	const auto steam_api = Memory::GetModuleHandleByName(this->Name());
 	if (!steam_api)
 		return false;
+
+	SteamUser = Memory::GetSymbolAddress<ISteamUser *(*)()>(steam_api, "SteamAPI_SteamUser_v021");
+	// Use the flat API so Steam returns a uint64_t directly on both platforms.
+	GetSteamID = Memory::GetSymbolAddress<decltype(GetSteamID)>(steam_api, "SteamAPI_ISteamUser_GetSteamID");
 
 	const auto GetHSteamUser = Memory::GetSymbolAddress<void *(*)()>(steam_api, "SteamAPI_GetHSteamUser");
 	if (!GetHSteamUser)
@@ -37,8 +47,6 @@ bool SteamAPI::Init() {
 		return false;
 
 	g_timeline->SetTimelineGameMode(k_ETimelineGameMode_Menus);
-
-	SteamUser = Memory::GetSymbolAddress<ISteamUser *(*)()>(steam_api, "SteamAPI_SteamUser_v021");
 
 	return this->hasLoaded = this->g_timeline;
 }

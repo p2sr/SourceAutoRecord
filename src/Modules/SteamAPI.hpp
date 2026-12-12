@@ -4,10 +4,14 @@
 #include "Utils.hpp"
 
 class SteamAPI : public Module {
+private:
+	uint64_t (*GetSteamID)(ISteamUser *) = nullptr;
+
 public:
 	ISteamTimeline *g_timeline = nullptr;
 
-	ISteamUser *(*SteamUser)();
+	ISteamUser *(*SteamUser)() = nullptr;
+	uint64_t GetLocalSteamID();
 
 public:
 	bool Init() override;
