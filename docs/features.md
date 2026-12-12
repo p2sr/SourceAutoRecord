@@ -11,6 +11,7 @@ This file contains a detailed list of all features implemented by SourceAutoReco
   - Demo recording automatically starting on session start (`sar_record_at`).
   - Toggleable autorecording incrementation (`sar_record_at_increment`).
   - Back-upping the demo if attempting to overwrite it (`sar_demo_overwrite_bak`).
+  - SAR embeds each connected player's slot and SteamID64 in the demo, using zero when the ID is unavailable.
 
 - **Config+**, an extension for config files and in-game console:
   - Adds a way to create advanced aliases (`sar_alias`) and command functions (`sar_function`) which can take parameters.

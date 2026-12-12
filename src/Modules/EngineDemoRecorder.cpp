@@ -5,8 +5,6 @@
 #include "Console.hpp"
 #include "Engine.hpp"
 #include "Event.hpp"
-#include "Game.hpp"
-#include "Scheduler.hpp"
 #include "Features/AutoSubmit.hpp"
 #include "Features/EntityList.hpp"
 #include "Features/FovChanger.hpp"
@@ -14,15 +12,21 @@
 #include "Features/Speedrun/SpeedrunTimer.hpp"
 #include "Features/Timer/Timer.hpp"
 #include "Features/TimescaleDetect.hpp"
+#include "Game.hpp"
 #include "Offsets.hpp"
+#include "Scheduler.hpp"
 #include "Server.hpp"
+#include "SteamAPI.hpp"
 #include "Utils.hpp"
 #include "Version.hpp"
 
-#include <cstdio>
-#include <filesystem>
 #include <Hook.hpp>
 #include <InstanceIdentifier.hpp>
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <map>
+#include <optional>
 
 REDECL(EngineDemoRecorder::SetSignonState);
 REDECL(EngineDemoRecorder::StartRecording);
@@ -91,6 +95,65 @@ static void RecordTimestamp() {
 	engine->demorecorder->RecordData(buf, sizeof buf);
 }
 
+struct DemoPlayer {
+	std::optional<int> userID;
+	bool recorded = false;
+};
+
+static std::map<int, DemoPlayer> demoPlayers;
+
+static void WritePlayerInfo(int slot, DemoPlayer &player, uint64_t steamID) {
+	if (player.recorded) return;
+
+	// 0x15: zero-based slot, SteamID64 (zero if unavailable).
+	uint8_t data[2 + sizeof(steamID)] = {0x15, static_cast<uint8_t>(slot)};
+	memcpy(data + 2, &steamID, sizeof(steamID));
+	engine->demorecorder->RecordData(data, sizeof(data));
+	player.recorded = true;
+}
+
+static void RecordPlayers() {
+	auto recorder = engine->demorecorder;
+	if (!recorder->isRecordingDemo || !recorder->customDataReady || !EngineDemoRecorder::RecordCustomData) return;
+
+	int clients = std::min<int>(engine->GetMaxClients(), UINT8_MAX + 1);
+	int local = engine->GetLocalPlayerIndex();
+	for (int slot = 0; slot < clients; ++slot) {
+		player_info_t info = {};
+		bool hasInfo = engine->GetPlayerInfo(slot + 1, &info);
+		bool connected = hasInfo ? !info.fakeplayer && !info.ishltv : (slot + 1 == local || client->GetPlayer(slot + 1));
+		auto it = demoPlayers.find(slot);
+		// A different connection can take the same slot between polls.
+		if (it != demoPlayers.end()) {
+			auto &previous = it->second;
+			if (!connected || (hasInfo && previous.userID && *previous.userID != info.userID)) {
+				WritePlayerInfo(slot, previous, 0);
+				demoPlayers.erase(it);
+			}
+		}
+		if (!connected) continue;
+
+		auto &player = demoPlayers[slot];
+		if (hasInfo) player.userID = info.userID;
+		if (player.recorded) continue;
+
+		// A SteamID with a zero account number is a placeholder.
+		uint64_t steamID = hasInfo ? info.xuid : 0;
+		if (!static_cast<uint32_t>(steamID) && steam && slot + 1 == local && (slot == 0 || !engine->IsSplitscreen())) {
+			// Only use the local Steam account for its own slot, never a splitscreen guest.
+			steamID = steam->GetLocalSteamID();
+		}
+		if (static_cast<uint32_t>(steamID)) WritePlayerInfo(slot, player, steamID);
+	}
+}
+
+static void FlushPlayers() {
+	// Catch joins and IDs that resolved since the last poll, before the demo closes.
+	if (session->isRunning && session->signonState == SIGNONSTATE_FULL) RecordPlayers();
+	for (auto &[slot, player] : demoPlayers) WritePlayerInfo(slot, player, 0);
+	demoPlayers.clear();
+}
+
 static void RecordQueuedCommands() {
 	for (auto queuedCommand : engine->demorecorder->queuedCommands) {
 		size_t size = queuedCommand.size() + 2;
@@ -122,6 +185,8 @@ static void RecordQueuedVScriptChecksums() {
 }
 
 ON_EVENT(PRE_TICK) {
+	// Check for new connections and retry pending IDs.
+	if (event.tick % 30 == 0) RecordPlayers();
 	if (!engine->demorecorder->queuedVScriptChecksums.empty()) {
 		RecordQueuedVScriptChecksums();
 	}
@@ -167,6 +232,7 @@ DETOUR(EngineDemoRecorder::SetSignonState, int state) {
 	// Therefore, suppress any custom data til SIGNONSTATE_FULL happens
 
 	if (state == SIGNONSTATE_NEW) {
+		if (wasRecording) FlushPlayers();
 		engine->demorecorder->customDataReady = false;
 	}
 
@@ -196,6 +262,8 @@ DETOUR(EngineDemoRecorder::SetSignonState, int state) {
 	if (state == SIGNONSTATE_FULL && needToRecordInitialVals) {
 		needToRecordInitialVals = false;
 		RecordTimestamp();
+		demoPlayers.clear();
+		RecordPlayers();
 		SpeedrunTimer::WriteIdToDemo();  // Write speedrun ID to every demo segment
 		RecordQueuedCommands();
 		RecordQueuedVScriptChecksums();
@@ -268,6 +336,7 @@ DETOUR(EngineDemoRecorder::StartRecording, const char *filename, bool continuous
 
 // CDemoRecorder::StopRecording
 DETOUR(EngineDemoRecorder::StopRecording) {
+	if (engine->demorecorder->isRecordingDemo) FlushPlayers();
 	// This function does:
 	//   m_bRecording = false
 	//   m_nDemoNumber = 0
