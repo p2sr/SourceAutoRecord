@@ -10,7 +10,7 @@ permissions:
 jobs:
   build-lin:
     name: Linux Build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
@@ -107,7 +107,7 @@ jobs:
     name: Release
     if: github.repository == 'p2sr/SourceAutoRecord'
     needs: [build-lin, build-win]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: write
     steps:
