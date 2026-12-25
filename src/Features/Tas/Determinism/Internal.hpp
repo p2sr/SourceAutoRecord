@@ -50,6 +50,7 @@ namespace TasDeterminism {
 	// Every frame
 	void SteamFrame();          // Steam.cpp
 	void SoundLockstepFrame();  // Clocks.cpp
+	void IntelRecipFrame();     // IntelRecip.cpp
 
 	// Steam.cpp
 	bool WaitForProfile(const TasPlaybackInfo &info);  // true: the TAS is activated again once Steam's profile data has loaded
@@ -60,4 +61,5 @@ namespace TasDeterminism {
 	void UnhookClocks();
 	void UnhookSound();
 	void UnhookSteam();
+	void UnhookIntelRecip();
 }  // namespace TasDeterminism

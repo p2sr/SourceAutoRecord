@@ -60,6 +60,7 @@ void TasDeterminism::Unhook() {
 	UnhookClocks();
 	UnhookSound();
 	UnhookSteam();
+	UnhookIntelRecip();
 }
 
 // The start sequence of a map, cm or save script. A `start now` script has none: it stays in Warmup.
@@ -244,6 +245,7 @@ ON_EVENT(SESSION_END) {
 ON_EVENT_P(FRAME, 1) {
 	TasDeterminism::SteamFrame();
 	TasDeterminism::SoundLockstepFrame();
+	TasDeterminism::IntelRecipFrame();
 }
 
 // CServerGameDLL::LevelInit, before the map's entities spawn
