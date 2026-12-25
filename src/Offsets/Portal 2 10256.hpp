@@ -301,6 +301,11 @@ OFFSET_DEFAULT(GetModel, 8, 8)
 OFFSET_DEFAULT(AsyncLoadCache, 2, 2)
 OFFSET_DEFAULT(IsDataLoadCompleted, 6, 6)
 
+// IMatchFramework
+OFFSET_DEFAULT(GetEventsSubscription, 10, 10)
+
+// IMatchEventsSubscription
+OFFSET_DEFAULT(BroadcastEvent, 2, 2)
 
 // Others
 OFFSET_DEFAULT(tickcount, 95, 64)

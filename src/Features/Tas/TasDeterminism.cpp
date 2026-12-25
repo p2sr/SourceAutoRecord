@@ -59,6 +59,7 @@ void TasDeterminism::Unhook() {
 	UnhookStartState();
 	UnhookClocks();
 	UnhookSound();
+	UnhookSteam();
 }
 
 // The start sequence of a map, cm or save script. A `start now` script has none: it stays in Warmup.
@@ -124,9 +125,11 @@ static bool canPlay(const TasPlaybackInfo &info) {
 
 bool TasDeterminism::OnActivate(const TasPlaybackInfo &info) {
 	if (!canPlay(info)) return false;
+	if (WaitForProfile(info)) return false;
 	g_tasOn = Enabled();
 	g_step = StartStep::Warmup;
 	g_prerunDone = 0;
+	ForgetWarmupEvents();
 	if (g_tasOn) ResetStuckTimers();
 	if (g_tasOn && !(sar_loads_frametime.GetBool() && sar_loads_uncap.GetBool() && sar_loads_norender.GetBool())) {
 		console->Print("sar_rng_fix: turning on fast loads (sar_fast_load_preset full changes your loading settings)\n");
@@ -137,6 +140,7 @@ bool TasDeterminism::OnActivate(const TasPlaybackInfo &info) {
 
 void TasDeterminism::OnStop() {
 	g_reloadWaitLeft = -1;
+	CancelProfileWait();
 }
 
 // A fresh launch records no demo during its first load, so none is recorded during the start sequence
@@ -238,6 +242,7 @@ ON_EVENT(SESSION_END) {
 }
 
 ON_EVENT_P(FRAME, 1) {
+	TasDeterminism::SteamFrame();
 	TasDeterminism::SoundLockstepFrame();
 }
 
