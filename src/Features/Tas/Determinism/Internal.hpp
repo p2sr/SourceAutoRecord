@@ -29,4 +29,17 @@ namespace TasDeterminism {
 	bool InResetSession();         // the last session start was the end of a reset load
 	int SessionStartTick();        // the server tick at the last session start
 	bool StartsFromSave();         // the current script is a `start save` script
+
+	// Session start. These run after InResetSession() and SessionStartTick() are updated, and do not depend on each other.
+	void StartStateSessionStart();  // StartState.cpp
+
+	// Server level init. TasDeterminism.cpp decides which of these a load gets, and in which order.
+	void ResetView();         // StartState.cpp
+	void ResetHostTime();     // StartState.cpp
+	void ResetRandomState();  // StartState.cpp
+
+	void ResetStuckTimers();  // StartState.cpp
+	void ForgetHostTime();    // StartState.cpp
+
+	void UnhookStartState();
 }  // namespace TasDeterminism

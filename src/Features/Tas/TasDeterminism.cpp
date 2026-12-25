@@ -23,6 +23,7 @@ Variable sar_rng_fix("sar_rng_fix", "0", 0, 1, "Deterministic TAS playback: ever
 DECL_CVAR_CALLBACK(sar_rng_fix) {
 	if (!sar_rng_fix.GetBool()) {
 		g_tasOn = false;  // for the rest of this TAS, also if the cvar is set to 1 again
+		TasDeterminism::ForgetHostTime();
 		return;
 	}
 	if (!TasDeterminism::Supported()) {
@@ -52,6 +53,10 @@ void TasDeterminism::ReportMissing(const char *what) {
 
 bool TasDeterminism::Enabled() {
 	return sar_rng_fix.GetBool();
+}
+
+void TasDeterminism::Unhook() {
+	UnhookStartState();
 }
 
 // The start sequence of a map, cm or save script. A `start now` script has none: it stays in Warmup.
@@ -120,6 +125,7 @@ bool TasDeterminism::OnActivate(const TasPlaybackInfo &info) {
 	g_tasOn = Enabled();
 	g_step = StartStep::Warmup;
 	g_prerunDone = 0;
+	if (g_tasOn) ResetStuckTimers();
 	if (g_tasOn && !(sar_loads_frametime.GetBool() && sar_loads_uncap.GetBool() && sar_loads_norender.GetBool())) {
 		console->Print("sar_rng_fix: turning on fast loads (sar_fast_load_preset full changes your loading settings)\n");
 		engine->ExecuteCommand("sar_fast_load_preset full");
@@ -209,6 +215,7 @@ static bool startStep() {
 bool TasDeterminism::OnSessionStart() {
 	g_inResetSession = ResetLoadPending();
 	g_sessionStartTick = server->gpGlobals ? server->gpGlobals->tickcount : -1;
+	StartStateSessionStart();
 	++g_processSessions;
 	if (g_inResetSession) checkLoadTicks();
 	bool reloading = startStep();
@@ -228,7 +235,15 @@ ON_EVENT(SESSION_END) {
 // CServerGameDLL::LevelInit, before the map's entities spawn
 DECL_DETOUR_T(bool, ServerLevelInit, const char *map, const char *ents, const char *oldLevel, const char *landmark, bool loadGame, bool background) {
 	using namespace TasDeterminism;
-	if (InStartSequence()) stopDemo();
+	if (InStartSequence()) {
+		stopDemo();
+		// ResetRandomState is last, so that nothing the other steps run can draw from the random stream after it is set.
+		// A warm-up load only gets ResetView, a load after the reset session nothing.
+		bool resetLoad = g_step == StartStep::Reset;
+		if (resetLoad) ResetHostTime();
+		if (g_step != StartStep::AfterReset) ResetView();
+		if (resetLoad) ResetRandomState();
+	}
 	return ServerLevelInit(thisptr, map, ents, oldLevel, landmark, loadGame, background);
 }
 

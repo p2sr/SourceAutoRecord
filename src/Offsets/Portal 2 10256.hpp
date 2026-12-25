@@ -579,6 +579,36 @@ SIGSCAN_DEFAULT(VScript_CompileScript, "55 8B EC 83 EC 0C 56 57 8B 7D 08 8B F1 8
 SIGSCAN_DEFAULT(interfaceMgrSig, "89 0D ? ? ? ? 85 C9 0F", "")
 OFFSET_DEFAULT(interfaceMgrOff, 2, -1)
 
+// sar_rng_fix (Features/Tas/Determinism), Windows only
+// Engine
+SIGSCAN_DEFAULT(g_pSoundServicesSig, "55 8B EC 8B 0D ? ? ? ? 8B 01 8B 50 10 FF D2 D9 1D", "") // IEngineSoundServices
+OFFSET_DEFAULT(g_pSoundServicesOff, 5, -1)
+OFFSET_DEFAULT(GetHostTime, 4, -1)
+OFFSET_DEFAULT(CClientState_m_tickRemainder, 0x49F4, -1)
+SIGSCAN_DEFAULT(CheckInterval, "55 8B EC 56 8B F1 8B 4D 08 8B 06 8B 90 80 00 00 00 57 51 8B CE FF D2", "") // CGameMovement
+OFFSET_DEFAULT(CGameMovement_player, 4, -1)
+OFFSET_DEFAULT(CBasePlayer_m_pCurrentCommand, 0xE6C, -1)
+SIGSCAN_DEFAULT(SetMainView_mainViewSig, "D9 01 8D 04 40 03 C0 03 C0 D9 98", "") // CRender::SetMainView
+OFFSET_DEFAULT(SetMainView_mainViewOff, 11, -1)
+SIGSCAN_DEFAULT(GetViewRenderCallSig, "E8 ? ? ? ? A3 ? ? ? ? 85 C0 75 13 68", "") // client: view = GetViewRender()
+OFFSET_DEFAULT(CViewRender_m_View, 0x4, -1)
+OFFSET_DEFAULT(CViewRender_m_CurrentView, 0x22C, -1)
+SIGSCAN_DEFAULT(_Host_RunFrame_host_remainderSig, "F3 0F 10 0D ? ? ? ? F3 0F 58 0D ? ? ? ? F3 0F 11 0D ? ? ? ? EB 08", "") // _Host_RunFrame: host_remainder += host_frametime
+OFFSET_DEFAULT(_Host_RunFrame_host_remainderOff, 12, -1)
+// Server
+OFFSET_DEFAULT(CGameMovement_m_flStuckCheckTime, 0x670, -1)
+SIGSCAN_DEFAULT(EntityCollisionHashSig, "F6 80 C8 00 00 00 01 74 0E 8B 0D ? ? ? ? 8B 11 50 8B 42 10 FF D0", "") // destroying an entity's physics object: g_EntityCollisionHash->RemoveAllPairsForObject(ent)
+OFFSET_DEFAULT(EntityCollisionHashOff, 11, -1)
+OFFSET_DEFAULT(RemoveAllPairsForObject, 4, -1) // IPhysicsObjectPairHash
+OFFSET_DEFAULT(IsObjectInHash, 5, -1)
+// VPhysics
+SIGSCAN_DEFAULT(ivp_rand, "55 8B EC 51 A1 ? ? ? ? 6B C0 4B A3 ? ? ? ? 25 FF FF 00 00 89 45 FC DB 45 FC D8 0D", "") // seed = seed * 75; return (seed & 0xffff) / 65536.f, the only use of that float constant
+OFFSET_DEFAULT(ivp_rand_seedOff, 5, -1)
+// VStdLib
+OFFSET_DEFAULT(UniformStream_SetSeed, 0, -1)
+OFFSET_DEFAULT(UniformStream_RandomFloat, 1, -1)
+OFFSET_DEFAULT(RandomInt_s_pUniformStreamOff, 8, -1) // RandomInt (export): mov ecx, [s_pUniformStream]
+
 // clang-format on
 
 #ifndef _WIN32
