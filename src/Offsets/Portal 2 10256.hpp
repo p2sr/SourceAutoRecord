@@ -40,6 +40,7 @@ OFFSET_DEFAULT(GetMouseDelta, -1, 161)  // This method only exists on Linux
 OFFSET_DEFAULT(IsPaused, 86, 86)
 OFFSET_DEFAULT(DebugDrawPhysCollide, 75, 75)
 OFFSET_DEFAULT(Con_IsVisible, 11, 11)
+OFFSET_DEFAULT(SetAudioState, 61, 61)
 OFFSET_DEFAULT(GetLevelNameShort, 53, 53)
 OFFSET_DEFAULT(GetLightForPoint, 1, 1)
 OFFSET_DEFAULT(GetPlayerInfo, 8, 8)
@@ -295,6 +296,11 @@ OFFSET_DEFAULT(IsMultiplayer, 33, 34)
 
 // IClientRenderable
 OFFSET_DEFAULT(GetModel, 8, 8)
+
+// IAsyncWavDataCache
+OFFSET_DEFAULT(AsyncLoadCache, 2, 2)
+OFFSET_DEFAULT(IsDataLoadCompleted, 6, 6)
+
 
 // Others
 OFFSET_DEFAULT(tickcount, 95, 64)
@@ -583,6 +589,8 @@ OFFSET_DEFAULT(interfaceMgrOff, 2, -1)
 // sar_rng_fix (Features/Tas/Determinism), Windows only
 // Engine
 SIGSCAN_DEFAULT(NET_SetTime, "55 8B EC DD 45 08 DD 05 ? ? ? ? D8 E9 DD 55 08 D9 C9 DD 1D ? ? ? ? D9 E8 D9 C9 DB F1 76 07 DD D8 DD 5D 08 EB 11", "") // NET_RunFrame(Plat_FloatTime()), which inlines NET_SetTime at its start
+SIGSCAN_DEFAULT(wavedatacacheSig, "8B 4E 1C A1 ? ? ? ? 8B 56 18 57 8B 38 6A 00 51", "") // a call of an IAsyncWavDataCache function through the global pointer
+OFFSET_DEFAULT(wavedatacacheOff, 4, -1)
 SIGSCAN_DEFAULT(GetSoundTime_soundtimeSig, "DD 1D ? ? ? ? EB 02 DD D8 F3 0F 10 45 F8 8B C6 99 01 05 ? ? ? ? 5F 5E 11 15 ? ? ? ? F3 0F 11 05", "") // S_Update_Guts' first call -> GetSoundTime, its end
 OFFSET_DEFAULT(GetSoundTime_soundtimeFracOff, 2, -1)
 OFFSET_DEFAULT(GetSoundTime_soundtimeOff, 20, -1)
@@ -598,6 +606,10 @@ SIGSCAN_DEFAULT(DSP_lastMSTimeCallSig, "74 30 FF 15 ? ? ? ? 39 46 54 73 25", "")
 OFFSET_DEFAULT(DSP_lastMSTimeCallOff, 2, -1)
 SIGSCAN_DEFAULT(CSosOperatorRandom_Execute_FloatTime, "57 ? ? ? ? ? ? DC 0D ? ? ? ? E8 ? ? ? ? 8B F8 E8", "") // CSosOperatorRandom::Execute: Plat_FloatTime() * 100 as the seed. The call is a wildcard: Clocks.cpp patches it, and Sound.cpp scans again
 OFFSET_DEFAULT(CSosOperatorRandom_Execute_FloatTimeOff, 1, -1)
+OFFSET_DEFAULT(CSosOperatorRandom_Execute_GetSoundOperatorSystemOff, 21, -1) // the call after the seeding: the sound operator system's getter
+OFFSET_DEFAULT(GetSoundOperatorSystem_createdOff, 7, -1)
+OFFSET_DEFAULT(GetSoundOperatorSystem_systemOff, 0x2b, -1)
+OFFSET_DEFAULT(CSosOperatorSystem_entryMatchList, 0xd8, -1)
 SIGSCAN_DEFAULT(g_pSoundServicesSig, "55 8B EC 8B 0D ? ? ? ? 8B 01 8B 50 10 FF D2 D9 1D", "") // IEngineSoundServices
 OFFSET_DEFAULT(g_pSoundServicesOff, 5, -1)
 OFFSET_DEFAULT(GetHostTime, 4, -1)
@@ -610,14 +622,27 @@ OFFSET_DEFAULT(SetMainView_mainViewOff, 11, -1)
 SIGSCAN_DEFAULT(GetViewRenderCallSig, "E8 ? ? ? ? A3 ? ? ? ? 85 C0 75 13 68", "") // client: view = GetViewRender()
 OFFSET_DEFAULT(CViewRender_m_View, 0x4, -1)
 OFFSET_DEFAULT(CViewRender_m_CurrentView, 0x22C, -1)
+SIGSCAN_DEFAULT(FreeDsps, "53 33 DB 38 1D ? ? ? ? 0F 85 ? ? ? ? 56 53 B9 ? ? ? ? E8 ? ? ? ? BE", "") // frees the DSP processors at a load; the next mix allocates them again
+OFFSET_DEFAULT(FreeDsps_savedCvarsOff, 28, -1)
+SIGSCAN_DEFAULT(AutoDsp_initialisedSig, "80 3D ? ? ? ? 00 53 BB 01 00 00 00 75 0B 88 1D", "") // the automatic room DSP's one-time init check
+OFFSET_DEFAULT(AutoDsp_initialised, 5, -1) // the flag's place in the automatic DSP's static variables
+OFFSET_DEFAULT(AutoDsp_stateSize, 16, -1)
+SIGSCAN_DEFAULT(ResetSosEntryMatch, "F3 0F 10 05 ? ? ? ? 32 C0 83 CA FF C6 01 0A 66 C7 41 40 00 0A", "") // CSosEntryMatchList::Update calls it to free an expired entry
 SIGSCAN_DEFAULT(_Host_RunFrame_host_remainderSig, "F3 0F 10 0D ? ? ? ? F3 0F 58 0D ? ? ? ? F3 0F 11 0D ? ? ? ? EB 08", "") // _Host_RunFrame: host_remainder += host_frametime
 OFFSET_DEFAULT(_Host_RunFrame_host_remainderOff, 12, -1)
 // Server
 OFFSET_DEFAULT(CGameMovement_m_flStuckCheckTime, 0x670, -1)
+SIGSCAN_DEFAULT(PhysFrame, "55 8B EC 8B 0D ? ? ? ? 83 EC 14 53 56 57 85 C9 0F 84 ? ? ? ? 80 3D ? ? ? ? 00 0F 85", "") // "Reset physics clock" xref -> PhysFrame
+OFFSET_DEFAULT(PhysFrame_m_bPausedOff, 25, -1) // CPhysicsHook::m_bPaused; m_impactSoundTime is the float before it
+SIGSCAN_DEFAULT(SoundEnvelopeController_ctorSig, "C7 05 ? ? ? ? ? ? ? ? C7 05 ? ? ? ? ? ? ? ? A3 ? ? ? ? A3 ? ? ? ? A3 ? ? ? ? A3 ? ? ? ? A3 ? ? ? ?", "") // the static CSoundControllerImp's constructor
+OFFSET_DEFAULT(SoundEnvelopeController_objectOff, 2, -1)
+OFFSET_DEFAULT(SoundEnvelopeController_lastUpdate, 0x3C, -1)
 SIGSCAN_DEFAULT(EntityCollisionHashSig, "F6 80 C8 00 00 00 01 74 0E 8B 0D ? ? ? ? 8B 11 50 8B 42 10 FF D0", "") // destroying an entity's physics object: g_EntityCollisionHash->RemoveAllPairsForObject(ent)
 OFFSET_DEFAULT(EntityCollisionHashOff, 11, -1)
 OFFSET_DEFAULT(RemoveAllPairsForObject, 4, -1) // IPhysicsObjectPairHash
 OFFSET_DEFAULT(IsObjectInHash, 5, -1)
+// SoundEmitterSystem
+SIGSCAN_DEFAULT(EnsureAvailableSlotsForGender, "55 8B EC 8B 4D 0C 33 C0 83 EC 20 3B C8 0F 8E ? ? ? ? 53 56 33 DB 33 F6", "") // "sound %s has no wave or rndwave key" xref -> GetParametersForSound -> the function that picks a wave -> its call
 // VPhysics
 SIGSCAN_DEFAULT(ivp_rand, "55 8B EC 51 A1 ? ? ? ? 6B C0 4B A3 ? ? ? ? 25 FF FF 00 00 89 45 FC DB 45 FC D8 0D", "") // seed = seed * 75; return (seed & 0xffff) / 65536.f, the only use of that float constant
 OFFSET_DEFAULT(ivp_rand_seedOff, 5, -1)

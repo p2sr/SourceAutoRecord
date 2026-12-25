@@ -58,6 +58,7 @@ bool TasDeterminism::Enabled() {
 void TasDeterminism::Unhook() {
 	UnhookStartState();
 	UnhookClocks();
+	UnhookSound();
 }
 
 // The start sequence of a map, cm or save script. A `start now` script has none: it stays in Warmup.
@@ -224,6 +225,7 @@ bool TasDeterminism::OnSessionStart() {
 	if (reloading && tasPlayer->playbackInfo.GetMainHeader().startInfo.isNext) {
 		++tasPlayer->numSessionsBeforeStart;  // the map transition comes again
 	}
+	SoundSessionStart();
 	return reloading;
 }
 
@@ -232,6 +234,7 @@ ON_EVENT(SESSION_END) {
 	// EngineDemoRecorder's own SESSION_END handler stops it.
 	if (TasDeterminism::InStartSequence() && sar_autorecord.GetInt() != -1) stopDemo();
 	if (g_inResetSession && g_step == StartStep::Reset) g_step = StartStep::AfterReset;
+	TasDeterminism::SoundSessionEnd();
 }
 
 ON_EVENT_P(FRAME, 1) {
@@ -244,10 +247,14 @@ DECL_DETOUR_T(bool, ServerLevelInit, const char *map, const char *ents, const ch
 	if (InStartSequence()) {
 		stopDemo();
 		// ResetRandomState is last, so that nothing the other steps run can draw from the random stream after it is set.
-		// A warm-up load only gets ResetView, a load after the reset session nothing.
+		// A warm-up load only gets ResetSoundState and ResetView, a load after the reset session nothing.
 		bool resetLoad = g_step == StartStep::Reset;
+		if (resetLoad) FlushSoundSystems();
 		if (resetLoad) ResetHostTime();
-		if (g_step != StartStep::AfterReset) ResetView();
+		if (g_step != StartStep::AfterReset) {
+			ResetSoundState();
+			ResetView();
+		}
 		if (resetLoad) ResetRandomState();
 	}
 	return ServerLevelInit(thisptr, map, ents, oldLevel, landmark, loadGame, background);

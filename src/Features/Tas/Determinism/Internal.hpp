@@ -33,11 +33,16 @@ namespace TasDeterminism {
 	// Session start. These run after InResetSession() and SessionStartTick() are updated, and do not depend on each other.
 	void StartStateSessionStart();  // StartState.cpp
 	void ClocksSessionStart();      // Clocks.cpp
+	void SoundSessionStart();       // Sound.cpp
+
+	void SoundSessionEnd();  // Sound.cpp
 
 	// Server level init. TasDeterminism.cpp decides which of these a load gets, and in which order.
-	void ResetView();         // StartState.cpp
-	void ResetHostTime();     // StartState.cpp
-	void ResetRandomState();  // StartState.cpp
+	void FlushSoundSystems();  // Sound.cpp
+	void ResetSoundState();    // Sound.cpp
+	void ResetView();          // StartState.cpp
+	void ResetHostTime();      // StartState.cpp
+	void ResetRandomState();   // StartState.cpp
 
 	void ResetStuckTimers();  // StartState.cpp
 	void ForgetHostTime();    // StartState.cpp
@@ -47,4 +52,5 @@ namespace TasDeterminism {
 
 	void UnhookStartState();
 	void UnhookClocks();
+	void UnhookSound();
 }  // namespace TasDeterminism
