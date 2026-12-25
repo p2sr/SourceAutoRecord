@@ -283,6 +283,7 @@ OFFSET_DEFAULT(Sleep, 25, 26)
 
 // IVideoMode
 OFFSET_DEFAULT(GetModeWidth, 14, 15)
+OFFSET_DEFAULT(WriteMovieFrame, 23, 24)
 OFFSET_DEFAULT(GetModeHeight, 15, 16)
 OFFSET_DEFAULT(ReadScreenPixels, 28, 29)
 
@@ -581,6 +582,22 @@ OFFSET_DEFAULT(interfaceMgrOff, 2, -1)
 
 // sar_rng_fix (Features/Tas/Determinism), Windows only
 // Engine
+SIGSCAN_DEFAULT(NET_SetTime, "55 8B EC DD 45 08 DD 05 ? ? ? ? D8 E9 DD 55 08 D9 C9 DD 1D ? ? ? ? D9 E8 D9 C9 DB F1 76 07 DD D8 DD 5D 08 EB 11", "") // NET_RunFrame(Plat_FloatTime()), which inlines NET_SetTime at its start
+SIGSCAN_DEFAULT(GetSoundTime_soundtimeSig, "DD 1D ? ? ? ? EB 02 DD D8 F3 0F 10 45 F8 8B C6 99 01 05 ? ? ? ? 5F 5E 11 15 ? ? ? ? F3 0F 11 05", "") // S_Update_Guts' first call -> GetSoundTime, its end
+OFFSET_DEFAULT(GetSoundTime_soundtimeFracOff, 2, -1)
+OFFSET_DEFAULT(GetSoundTime_soundtimeOff, 20, -1)
+OFFSET_DEFAULT(GetSoundTime_lastHostTimeOff, 36, -1)
+SIGSCAN_DEFAULT(S_Update_Guts_paintedtimeSig, "8B 40 24 52 8B 15 ? ? ? ? 52 8B 15 ? ? ? ? 52 8B 15 ? ? ? ? 52 51 D9 1C 24 FF D0", "") // S_Update_Guts, after its call to GetSoundTime
+OFFSET_DEFAULT(S_Update_Guts_paintedtimeOff, 6, -1)
+SIGSCAN_DEFAULT(S_Update_mixaheadFilterSig, "FF D0 D8 0D ? ? ? ? D9 05 ? ? ? ? 8B 0D ? ? ? ? D8 0D", "") // S_Update: the mix-ahead frame-time filter, before the call to S_Update_Guts
+OFFSET_DEFAULT(S_Update_mixaheadFilterOff, 10, -1)
+// the DSP code's Plat_MSTime calls (preset expiry and cross-fades) are all between these two
+SIGSCAN_DEFAULT(DSP_firstMSTimeCallSig, "F3 0F 11 45 08 FF 15 ? ? ? ? D9 45 08 D8 0D", "") // the modulated delay's init: Plat_MSTime() + a time in ms
+OFFSET_DEFAULT(DSP_firstMSTimeCallOff, 5, -1)
+SIGSCAN_DEFAULT(DSP_lastMSTimeCallSig, "74 30 FF 15 ? ? ? ? 39 46 54 73 25", "") // the cross-fade check
+OFFSET_DEFAULT(DSP_lastMSTimeCallOff, 2, -1)
+SIGSCAN_DEFAULT(CSosOperatorRandom_Execute_FloatTime, "57 ? ? ? ? ? ? DC 0D ? ? ? ? E8 ? ? ? ? 8B F8 E8", "") // CSosOperatorRandom::Execute: Plat_FloatTime() * 100 as the seed. The call is a wildcard: Clocks.cpp patches it, and Sound.cpp scans again
+OFFSET_DEFAULT(CSosOperatorRandom_Execute_FloatTimeOff, 1, -1)
 SIGSCAN_DEFAULT(g_pSoundServicesSig, "55 8B EC 8B 0D ? ? ? ? 8B 01 8B 50 10 FF D2 D9 1D", "") // IEngineSoundServices
 OFFSET_DEFAULT(g_pSoundServicesOff, 5, -1)
 OFFSET_DEFAULT(GetHostTime, 4, -1)

@@ -3,6 +3,7 @@
 #include "Command.hpp"
 #include "Event.hpp"
 #include "Hook.hpp"
+#include "Interface.hpp"
 #include "Modules/Engine.hpp"
 #include "Modules/FileSystem.hpp"
 #include "Modules/Server.hpp"
@@ -219,11 +220,13 @@ static uint16_t calcFrameWeight(double position) {
 
 static _CommandCallback startmovie_origCbk;
 static _CommandCallback endmovie_origCbk;
+static bool g_lockstepSound;
 static void startmovie_cbk(const CCommand &args) {
 	if (g_render.isRendering.load()) {
 		console->Print("Cannot startmovie while a SAR render is active! Stop the render with sar_render_finish.\n");
 		return;
 	}
+	Renderer::SetLockstepSound(false);  // startmovie sets up the movie state itself
 	startmovie_origCbk(args);
 }
 static void endmovie_cbk(const CCommand &args) {
@@ -1170,7 +1173,34 @@ void Renderer::Init(void **videomode) {
 	Command::Hook("endmovie", &endmovie_cbk, endmovie_origCbk);
 }
 
+// The engine reads every frame back from the GPU in movie mode, also with no output format. Skipping that makes uncapped
+// playback about twice as fast.
+static Interface *g_videomodeInterface;
+DECL_DETOUR_T(void, WriteMovieFrame, const MovieInfo_t &info) {
+	if (!g_lockstepSound) WriteMovieFrame(thisptr, info);
+}
+
+// sar_rng_fix: the sound mixer paints host_frametime per frame instead of following the audio device
+void Renderer::SetLockstepSound(bool on) {
+	if (!g_movieInfo || g_render.isRendering.load()) return;  // a SAR render runs the engine in movie mode already
+	if (on && !g_videomodeInterface && *g_videomode) {
+		g_videomodeInterface = Interface::Create(*g_videomode);
+		if (g_videomodeInterface) g_videomodeInterface->Hook(WriteMovieFrame_Hook, WriteMovieFrame, Offsets::WriteMovieFrame);
+	}
+
+	if (on && !g_movieInfo->moviename[0]) {
+		setFakeMovie(true);
+		g_lockstepSound = true;
+	} else if (!on && g_lockstepSound) {
+		setFakeMovie(false);
+		g_lockstepSound = false;
+	}
+}
+
 void Renderer::Cleanup() {
+	SetLockstepSound(false);
+	Interface::Delete(g_videomodeInterface);
+	g_videomodeInterface = nullptr;
 	g_RecordBufferHook.Disable();
 	Command::Unhook("startmovie", startmovie_origCbk);
 	Command::Unhook("endmovie", endmovie_origCbk);

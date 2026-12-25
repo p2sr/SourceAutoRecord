@@ -57,6 +57,7 @@ bool TasDeterminism::Enabled() {
 
 void TasDeterminism::Unhook() {
 	UnhookStartState();
+	UnhookClocks();
 }
 
 // The start sequence of a map, cm or save script. A `start now` script has none: it stays in Warmup.
@@ -216,6 +217,7 @@ bool TasDeterminism::OnSessionStart() {
 	g_inResetSession = ResetLoadPending();
 	g_sessionStartTick = server->gpGlobals ? server->gpGlobals->tickcount : -1;
 	StartStateSessionStart();
+	ClocksSessionStart();
 	++g_processSessions;
 	if (g_inResetSession) checkLoadTicks();
 	bool reloading = startStep();
@@ -230,6 +232,10 @@ ON_EVENT(SESSION_END) {
 	// EngineDemoRecorder's own SESSION_END handler stops it.
 	if (TasDeterminism::InStartSequence() && sar_autorecord.GetInt() != -1) stopDemo();
 	if (g_inResetSession && g_step == StartStep::Reset) g_step = StartStep::AfterReset;
+}
+
+ON_EVENT_P(FRAME, 1) {
+	TasDeterminism::SoundLockstepFrame();
 }
 
 // CServerGameDLL::LevelInit, before the map's entities spawn
