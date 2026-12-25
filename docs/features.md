@@ -148,6 +148,9 @@ This file contains a detailed list of all features implemented by SourceAutoReco
   - Feeds inputs from parsed script to the virtual controller.
   - Has ability to pause, skip, slow down, speed up and tick-advance the script playback.
 
+- **Deterministic playback** (`sar_rng_fix`):
+  - Makes every TAS start like the first playback after launching the game, so that a script plays the same way every time. Only the Windows version of Portal 2, on Windows or under Proton. See [determinism.md](determinism.md).
+
 - **Automation tools**:
   - A special set of tools that allows the script to autonomously react to in-game events where performed action can be automated:
     - **Auto Strafer** - finds the most optimal way to strafe on current tick, given user-defined parameters;
