@@ -228,10 +228,12 @@ void InitSpeedrunCategoriesTo(std::map<std::string, SpeedrunCategory> *cats, std
 				SpeedrunRule(
 					RuleAction::START,
 					"mp_coop_pr_cubes",
-					ZoneTriggerRule{
-						{-1472, -6112, 208},
-						{128, 128, 32},
-						0
+					EntityInputRule{
+						ENTRULE_TARGETNAME | ENTRULE_PARAMETER,
+						"dispenser_blue",
+						"",
+						"SetAnimation",
+						"item_dropper_open",
 					}),
 			},
 			{
