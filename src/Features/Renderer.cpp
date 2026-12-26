@@ -1180,6 +1180,22 @@ DECL_DETOUR_T(void, WriteMovieFrame, const MovieInfo_t &info) {
 	if (!g_lockstepSound) WriteMovieFrame(thisptr, info);
 }
 
+// The engine sends nothing to the sound device in movie mode. The lockstep mixer is for a game that is being played, so
+// the jump over that copy is removed while it is on. Only the output changes, not what is mixed.
+static void SetLockstepSoundOutput(bool on) {
+#ifdef _WIN32
+	static Memory::Patch patch;
+	if (!on) {
+		if (patch.IsPatched()) patch.Restore();
+		return;
+	}
+	static uintptr_t skip = Memory::Scan(engine->Name(), Offsets::S_TransferStereo16_skipDevice, 4);
+	unsigned char nops[] = {0x90, 0x90};
+	if (skip) patch.Execute(skip, nops);
+	else console->Warning("sar_rng_fix: the engine's sound output was not found: the game is silent while it is 1\n");
+#endif
+}
+
 // sar_rng_fix: the sound mixer paints host_frametime per frame instead of following the audio device
 void Renderer::SetLockstepSound(bool on) {
 	if (!g_movieInfo || g_render.isRendering.load()) return;  // a SAR render runs the engine in movie mode already
@@ -1190,9 +1206,11 @@ void Renderer::SetLockstepSound(bool on) {
 
 	if (on && !g_movieInfo->moviename[0]) {
 		setFakeMovie(true);
+		SetLockstepSoundOutput(true);
 		g_lockstepSound = true;
 	} else if (!on && g_lockstepSound) {
 		setFakeMovie(false);
+		SetLockstepSoundOutput(false);
 		g_lockstepSound = false;
 	}
 }

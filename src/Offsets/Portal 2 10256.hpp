@@ -410,6 +410,7 @@ SIGSCAN_DEFAULT(PathMatch, "", "55 57 56 53 83 EC 0C 8B 6C 24 28 8B 5C 24 2C 0F 
 // Renderer
 SIGSCAN_DEFAULT(SND_RecordBuffer, "55 8B EC 80 3D ? ? ? ? 00 53 56 57 0F 84 15 01 00 00 E8 ? ? ? ? 84 C0 0F 85 08 01 00 00 A1 ? ? ? ? 3B 05",
                                   "80 3D ? ? ? ? 00 75 07 C3 ? ? ? ? ? ? 55 89 E5 57 56 53 83 EC 1C E8 ? ? ? ? 84 C0 0F 85 ? ? ? ?") // "WaveFixupTmpFile( '%s' ) failed to open file for editing\n" -> WaveFixupTmpFile -> ".WAV" xref[1] -> WaveAppendTmpFile -> usage -> SND_RecordBuffer
+SIGSCAN_DEFAULT(S_TransferStereo16_skipDevice, "80 7D 0F 00 74 05 E8 ? ? ? ? A1 ? ? ? ? 8B 0D ? ? ? ? 8D 14 81", "") // caller of SND_RecordBuffer; the je skips the copy to the sound device in movie mode
 
 // Client
 SIGSCAN_DEFAULT(MatrixBuildRotationAboutAxis, "55 8B EC 51 F3 0F 10 45 ? 0F 5A C0 F2 0F 59 05 ? ? ? ? 66 0F 5A C0 F3 0F 11 45 ? E8 ? ? ? ? F3 0F 11 45 ? F3 0F 10 45 ? E8 ? ? ? ? 8B 45 ? F3 0F 10 08",
