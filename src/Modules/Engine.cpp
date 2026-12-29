@@ -20,6 +20,7 @@
 #include "Features/Session.hpp"
 #include "Features/Speedrun/SpeedrunTimer.hpp"
 #include "Features/Stitcher.hpp"
+#include "Features/Tas/TasDeterminism.hpp"
 #include "Features/Tas/TasPlayer.hpp"
 #include "Game.hpp"
 #include "Hook.hpp"
@@ -328,6 +329,7 @@ DETOUR(Engine::Disconnect, bool bShowMainMenu) {
 
 // CClientState::SetSignonState
 DETOUR(Engine::SetSignonState, int state, int count, void *unk) {
+	TasDeterminism::OnSignonState(state);
 	if (sar_tick_debug.GetInt() >= 2) {
 		int host, server, client;
 		engine->GetTicks(host, server, client);
@@ -687,11 +689,14 @@ void (*Host_AccumulateTime)(float dt);
 static Hook Host_AccumulateTime_Hook(&Host_AccumulateTime_Detour);
 void Host_AccumulateTime_Detour(float dt) {
 	performanceHud->OnFrame(dt);
+	dt = TasDeterminism::FrameTime(dt);
 	if (!g_advancing || !session->isRunning) {
+		TasDeterminism::LockstepFrame();
 		Host_AccumulateTime_Hook.Disable();
 		Host_AccumulateTime(dt);
 		Host_AccumulateTime_Hook.Enable();
 	} else if (g_advance > 0) {
+		TasDeterminism::LockstepFrame();
 		Host_AccumulateTime_Hook.Disable();
 		Host_AccumulateTime(engine->GetIPT());
 		Host_AccumulateTime_Hook.Enable();
@@ -792,7 +797,9 @@ void _Host_RunFrame_Render_Detour() {
 		uint64_t nframes = total_frames - init_frames;
 		g_cur_fps = (float)nframes / FPS_CHECK_WINDOW;
 	});
-	if (engine->IsForcingNoRendering()) {
+	// sar_rng_fix: sar_tas_skipto renders every frame, because the calls below do not run the same client
+	// code as a rendered frame
+	if (engine->IsForcingNoRendering() && !TasDeterminism::Enabled()) {
 		// We need to do this or else the client doesn't update viewangles
 		// in response to portal teleportations (and it probably breaks some
 		// other stuff too). This would normally be done within

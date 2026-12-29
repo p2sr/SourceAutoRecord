@@ -3,6 +3,7 @@
 #include "Command.hpp"
 #include "Event.hpp"
 #include "Hook.hpp"
+#include "Interface.hpp"
 #include "Modules/Engine.hpp"
 #include "Modules/FileSystem.hpp"
 #include "Modules/Server.hpp"
@@ -36,6 +37,15 @@ static int *g_snd_linear_count;
 static int **g_snd_p;
 static int *g_snd_vol;
 static MovieInfo_t *g_movieInfo;
+
+// A movie with no output format: the engine runs its movie-mode timing (the sound mixer paints host_frametime per frame)
+// without writing anything
+static void setFakeMovie(bool on) {
+	g_movieInfo->moviename[0] = on ? 'a' : 0;  // nonzero: the game thinks a movie is in progress
+	g_movieInfo->moviename[1] = 0;
+	g_movieInfo->movieframe = 0;
+	g_movieInfo->type = on ? 0 : MovieInfo_t::FMOVIE_TGA | MovieInfo_t::FMOVIE_WAV;
+}
 
 // The demoplayer tick this segment ends on (we'll stop recording at
 // this tick if sar_render_autostop is set)
@@ -210,11 +220,13 @@ static uint16_t calcFrameWeight(double position) {
 
 static _CommandCallback startmovie_origCbk;
 static _CommandCallback endmovie_origCbk;
+static bool g_lockstepSound;
 static void startmovie_cbk(const CCommand &args) {
 	if (g_render.isRendering.load()) {
 		console->Print("Cannot startmovie while a SAR render is active! Stop the render with sar_render_finish.\n");
 		return;
 	}
+	Renderer::SetLockstepSound(false);  // startmovie sets up the movie state itself
 	startmovie_origCbk(args);
 }
 static void endmovie_cbk(const CCommand &args) {
@@ -626,10 +638,7 @@ static void workerStartRender(AVCodecID videoCodec, AVCodecID audioCodec, int64_
 		g_render.blendSumBuf = (uint32_t *)calloc(3 * g_render.width * g_render.height, sizeof g_render.blendSumBuf[0]);
 	}
 
-	g_movieInfo->moviename[0] = 'a';  // Just something nonzero to make the game think there's a movie in progress
-	g_movieInfo->moviename[1] = 0;
-	g_movieInfo->movieframe = 0;
-	g_movieInfo->type = 0;  // Should stop anything actually being output
+	setFakeMovie(true);
 
 	g_render.isRendering.store(true);
 
@@ -691,9 +700,7 @@ static void workerFinishRender(bool error) {
 	g_render.audioBufLock.unlock();
 
 	// Reset all the Source movieinfo struct to its default values
-	g_movieInfo->moviename[0] = 0;
-	g_movieInfo->movieframe = 0;
-	g_movieInfo->type = MovieInfo_t::FMOVIE_TGA | MovieInfo_t::FMOVIE_WAV;
+	setFakeMovie(false);
 	g_movieInfo->jpeg_quality = 50;
 
 	Scheduler::OnMainThread([]() {
@@ -1166,7 +1173,52 @@ void Renderer::Init(void **videomode) {
 	Command::Hook("endmovie", &endmovie_cbk, endmovie_origCbk);
 }
 
+// The engine reads every frame back from the GPU in movie mode, also with no output format. Skipping that makes uncapped
+// playback about twice as fast.
+static Interface *g_videomodeInterface;
+DECL_DETOUR_T(void, WriteMovieFrame, const MovieInfo_t &info) {
+	if (!g_lockstepSound) WriteMovieFrame(thisptr, info);
+}
+
+// The engine sends nothing to the sound device in movie mode. The lockstep mixer is for a game that is being played, so
+// the jump over that copy is removed while it is on. Only the output changes, not what is mixed.
+static void SetLockstepSoundOutput(bool on) {
+#ifdef _WIN32
+	static Memory::Patch patch;
+	if (!on) {
+		if (patch.IsPatched()) patch.Restore();
+		return;
+	}
+	static uintptr_t skip = Memory::Scan(engine->Name(), Offsets::S_TransferStereo16_skipDevice, 4);
+	unsigned char nops[] = {0x90, 0x90};
+	if (skip) patch.Execute(skip, nops);
+	else console->Warning("sar_rng_fix: the engine's sound output was not found: the game is silent while it is 1\n");
+#endif
+}
+
+// sar_rng_fix: the sound mixer paints host_frametime per frame instead of following the audio device
+void Renderer::SetLockstepSound(bool on) {
+	if (!g_movieInfo || g_render.isRendering.load()) return;  // a SAR render runs the engine in movie mode already
+	if (on && !g_videomodeInterface && *g_videomode) {
+		g_videomodeInterface = Interface::Create(*g_videomode);
+		if (g_videomodeInterface) g_videomodeInterface->Hook(WriteMovieFrame_Hook, WriteMovieFrame, Offsets::WriteMovieFrame);
+	}
+
+	if (on && !g_movieInfo->moviename[0]) {
+		setFakeMovie(true);
+		SetLockstepSoundOutput(true);
+		g_lockstepSound = true;
+	} else if (!on && g_lockstepSound) {
+		setFakeMovie(false);
+		SetLockstepSoundOutput(false);
+		g_lockstepSound = false;
+	}
+}
+
 void Renderer::Cleanup() {
+	SetLockstepSound(false);
+	Interface::Delete(g_videomodeInterface);
+	g_videomodeInterface = nullptr;
 	g_RecordBufferHook.Disable();
 	Command::Unhook("startmovie", startmovie_origCbk);
 	Command::Unhook("endmovie", endmovie_origCbk);
