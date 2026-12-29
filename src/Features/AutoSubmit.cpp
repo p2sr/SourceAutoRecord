@@ -364,12 +364,15 @@ static PbOutcome checkTimePb(int score, const std::string &map_id) {
 	}
 
 	auto cur_pb = getCurrentPbScore(map_id);
-	if (!cur_pb) {
-		return PbOutcome::Unknown;
+	if (cur_pb) {
+		if (score >= *cur_pb && *cur_pb != -1) {
+			return PbOutcome::NotPb;
+		} else {
+			return PbOutcome::Pb;
+		}
 	}
 
-	// A first time on this map (-1) is always a PB.
-	return *cur_pb == -1 || score < *cur_pb ? PbOutcome::Pb : PbOutcome::NotPb;
+	return PbOutcome::Unknown;
 }
 
 static void submitTime(int score, const std::string &demopath, bool coop, const std::string &map_id) {
