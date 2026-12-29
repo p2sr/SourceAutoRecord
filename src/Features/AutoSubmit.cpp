@@ -249,9 +249,12 @@ static std::optional<int> getCurrentPbScore(std::string map_id) {
 	std::string err;
 	auto json = json11::Json::parse(*response, err);
 
-	if (err != "") {
+	if (!err.empty() || !json.is_object()) {
 		return {};
 	}
+
+	// The board returns {} for a map with no PB. Don't mistake an error object for one.
+	if (!json.object_items().empty() && !json.object_items().count("score")) return {};
 
 	if (json["score"].is_null()) {
 		return -1;  // No current PB
@@ -361,8 +364,8 @@ static PbOutcome checkTimePb(int score, const std::string &map_id) {
 	}
 
 	auto cur_pb = getCurrentPbScore(map_id);
-	if (cur_pb && *cur_pb > -1) {
-		if (score >= *cur_pb) {
+	if (cur_pb) {
+		if (score >= *cur_pb && *cur_pb != -1) {
 			return PbOutcome::NotPb;
 		} else {
 			return PbOutcome::Pb;
